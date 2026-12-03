@@ -8,7 +8,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test",
-    "dist": "electron-builder --win portable --publish never"
+    "dist": "electron-builder --win portable --publish never",
+    "preview": "node scripts/preview.js"
   },
   "devDependencies": {
     "electron": "^33.2.0",
