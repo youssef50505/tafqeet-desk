@@ -1,0 +1,15 @@
+{
+  "name": "tafqeet-desk",
+  "version": "1.0.0",
+  "description": "Desktop app that writes Egyptian pound amounts in Arabic words (tafqeet) for cheques and invoices.",
+  "main": "src/main.js",
+  "license": "MIT",
+  "author": "Youssef Hassan",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "devDependencies": {
+    "electron": "^33.2.0"
+  }
+}
