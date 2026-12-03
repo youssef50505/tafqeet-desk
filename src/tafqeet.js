@@ -34,13 +34,17 @@ function below1000(n) {
   return parts.join(' و');
 }
 
+const ACCUSATIVE = ['', 'ألفاً', 'مليوناً', 'ملياراً', 'تريليوناً'];
+
 /** Words for a group of 1..999 attached to a scale (thousand, million, ...). */
 function scaled(group, scale) {
   const names = SCALES[scale];
   if (group === 1) return names[0];
   if (group === 2) return names[1];
-  if (group >= 3 && group <= 10) return `${below1000(group)} ${names[2]}`;
-  return `${below1000(group)} ${names[0]}`;
+  const last = group % 100;
+  if (last >= 3 && last <= 10) return `${below1000(group)} ${names[2]}`;
+  if (last >= 11) return `${below1000(group)} ${ACCUSATIVE[scale]}`;
+  return `${below1000(group)} ${names[0]}`; // 100, 200, 101, 102: genitive singular
 }
 
 /** Convert a non-negative integer (number, bigint or digit string) to Arabic words. */
@@ -64,12 +68,14 @@ function integerToWords(value) {
   return parts.join(' و');
 }
 
+/** Noun form that agrees with a count: [singular, dual, plural 3-10, accusative 11-99]. */
 function unitName(count, [one, two, few, many]) {
   if (count === 1n) return one;
   if (count === 2n) return two;
-  const mod = count % 100n;
-  if (mod >= 3n && mod <= 10n) return few;
-  return many;
+  const last = count % 100n;
+  if (last >= 3n && last <= 10n) return few;
+  if (last >= 11n) return many;
+  return one; // 100, 200, 1000, 101, 102: genitive singular
 }
 
 const EGP = {
@@ -82,6 +88,12 @@ function amountPart(count, names) {
   if (count === 1n) return `${names[0]} واحد`;
   if (count === 2n) return names[1];
   return `${integerToWords(count)} ${unitName(count, names)}`;
+}
+
+function poundsPart(count) {
+  if (count === 1n) return `${EGP.major[0]} واحد ${EGP.adjective[0]}`;
+  if (count === 2n) return `${EGP.major[1]} ${EGP.adjective[1]}`;
+  return `${integerToWords(count)} ${unitName(count, EGP.major)} ${unitName(count, EGP.adjective)}`;
 }
 
 /**
@@ -98,15 +110,7 @@ function amountToWords(input) {
   if (pounds === 0n && piasters === 0n) return 'فقط صفر جنيه لا غير';
 
   const out = [];
-  if (pounds > 0n) {
-    let p = amountPart(pounds, EGP.major);
-    if (pounds > 10n || pounds === 1n) {
-      const adj = pounds === 1n ? EGP.adjective[0] : EGP.adjective[3];
-      p += ` ${adj}`;
-    } else if (pounds === 2n) p += ` ${EGP.adjective[1]}`;
-    else p += ` ${EGP.adjective[2]}`;
-    out.push(p);
-  }
+  if (pounds > 0n) out.push(poundsPart(pounds));
   if (piasters > 0n) out.push(amountPart(piasters, EGP.minor));
   return `فقط ${out.join(' و')} لا غير`;
 }

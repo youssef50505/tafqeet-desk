@@ -23,7 +23,7 @@ test('thousands agreement', () => {
   assert.equal(integerToWords(2000), 'ألفان');
   assert.equal(integerToWords(3000), 'ثلاثة آلاف');
   assert.equal(integerToWords(10000), 'عشرة آلاف');
-  assert.equal(integerToWords(11000), 'أحد عشر ألف');
+  assert.equal(integerToWords(11000), 'أحد عشر ألفاً');
   assert.equal(integerToWords(100000), 'مائة ألف');
 });
 
@@ -33,6 +33,18 @@ test('millions and billions', () => {
   assert.equal(integerToWords(5000000), 'خمسة ملايين');
   assert.equal(integerToWords(1000000000), 'مليار');
   assert.equal(integerToWords(1002003), 'مليون وألفان وثلاثة');
+});
+
+test('noun agreement after round numbers', () => {
+  assert.equal(integerToWords(21000), 'واحد وعشرون ألفاً');
+  assert.equal(integerToWords(103000), 'مائة وثلاثة آلاف');
+  assert.equal(integerToWords(12000000), 'اثنا عشر مليوناً');
+  assert.equal(amountToWords('100'), 'فقط مائة جنيه مصري لا غير');
+  assert.equal(amountToWords('3000000'), 'فقط ثلاثة ملايين جنيه مصري لا غير');
+  assert.equal(amountToWords('1500'), 'فقط ألف وخمسمائة جنيه مصري لا غير');
+  assert.equal(amountToWords('101'), 'فقط مائة وواحد جنيه مصري لا غير');
+  assert.equal(amountToWords('0.99'), 'فقط تسعة وتسعون قرشاً لا غير');
+  assert.equal(amountToWords('100.00'), 'فقط مائة جنيه مصري لا غير');
 });
 
 test('limits', () => {
