@@ -1,6 +1,6 @@
 {
   "name": "tafqeet-desk",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Desktop app that writes Egyptian pound amounts in Arabic words (tafqeet) for cheques and invoices.",
   "main": "src/main.js",
   "license": "MIT",
@@ -8,12 +8,14 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test",
-    "dist": "electron-builder --win portable --publish never",
-    "preview": "node scripts/preview.js"
+    "lint": "node --check src/main.js && node --check src/preload.js && node --check src/tafqeet.js && node --check renderer/app.js && node --check renderer/format.js",
+    "preview": "node scripts/preview.js",
+    "pack": "electron-builder --dir --publish never",
+    "dist": "electron-builder --win portable --publish never"
   },
   "devDependencies": {
-    "electron": "^33.2.0",
-    "electron-builder": "^25.1.8"
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
   },
   "build": {
     "appId": "io.github.youssef50505.tafqeetdesk",
@@ -27,6 +29,16 @@
       "target": [
         "portable"
       ]
+    },
+    "directories": {
+      "output": "dist"
     }
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/youssef50505/tafqeet-desk.git"
   }
 }

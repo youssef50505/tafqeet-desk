@@ -1,12 +1,20 @@
 name: CI
+
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
   test:
+    name: node ${{ matrix.node }}
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         node: [20, 22]
     steps:
@@ -14,4 +22,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
       - run: npm test
+
+  package:
+    name: package the app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run pack
+      - name: The packaged app has the code and the UI
+        run: |
+          test -f dist/linux-unpacked/resources/app.asar
+          test -x dist/linux-unpacked/tafqeet-desk
+          npx --no-install asar list dist/linux-unpacked/resources/app.asar | grep -q '/renderer/index.html'
+          npx --no-install asar list dist/linux-unpacked/resources/app.asar | grep -q '/src/tafqeet.js'

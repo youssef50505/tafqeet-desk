@@ -4,14 +4,10 @@ const result = document.getElementById('result');
 const figures = document.getElementById('figures');
 const copyBtn = document.getElementById('copy');
 const historyList = document.getElementById('history');
+const { formatFigures } = window.TafqeetFormat;
 const history = [];
 let current = '';
-
-function formatFigures(value) {
-  const n = Number(value.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-  if (!Number.isFinite(n)) return '';
-  return `${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} EGP`;
-}
+let copyTimer = null;
 
 async function update() {
   const value = input.value.trim();
@@ -32,7 +28,7 @@ async function update() {
     copyBtn.disabled = false;
   } else {
     result.className = 'error';
-    result.textContent = 'مبلغ غير صالح. اكتب أرقاماً فقط، مثل 1250.75';
+    result.textContent = res.error || 'المبلغ غير صالح';
     figures.textContent = '';
     copyBtn.disabled = true;
     current = '';
@@ -61,7 +57,14 @@ function remember() {
 
 input.addEventListener('input', update);
 input.addEventListener('keydown', (e) => { if (e.key === 'Enter') remember(); });
-copyBtn.addEventListener('click', async () => { await window.tafqeet.copy(current); remember(); });
+copyBtn.addEventListener('click', async () => {
+  const copied = await window.tafqeet.copy(current);
+  if (!copied) return;
+  remember();
+  copyBtn.textContent = 'تم النسخ';
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => { copyBtn.textContent = 'نسخ النص'; }, 1500);
+});
 document.getElementById('chips').addEventListener('click', (e) => {
   const v = e.target.dataset && e.target.dataset.v;
   if (v) { input.value = v; update(); input.focus(); }

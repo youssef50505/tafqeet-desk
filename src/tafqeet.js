@@ -1,5 +1,7 @@
 'use strict';
 
+// Tafqeet: write an Egyptian pound amount in Arabic words, cheque style.
+
 const ONES = ['', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة',
   'عشرة', 'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر',
   'سبعة عشر', 'ثمانية عشر', 'تسعة عشر'];
@@ -15,7 +17,97 @@ const SCALES = [
   ['تريليون', 'تريليونان', 'تريليونات'],
 ];
 
+const ACCUSATIVE = ['', 'ألفاً', 'مليوناً', 'ملياراً', 'تريليوناً'];
+
 const MAX = 999999999999999n; // just under one quadrillion
+
+// --- errors -----------------------------------------------------------------
+
+/**
+ * Every refusal is a TafqeetError: a TypeError or RangeError (so callers can
+ * keep catching those) that also carries a machine-readable `code` and a
+ * message the interface can show as is.
+ */
+class TafqeetError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = 'TafqeetError';
+    this.code = code;
+    this.tafqeet = true;
+  }
+
+  static [Symbol.hasInstance](value) {
+    return Boolean(value) && value.tafqeet === true;
+  }
+}
+
+const MESSAGES = {
+  EMPTY: 'اكتب المبلغ أولاً',
+  INVALID: 'المبلغ غير صالح. اكتب أرقاماً فقط، مثل 1250.75',
+  TOO_MANY_DECIMALS: 'المبلغ يقبل منزلتين عشريتين فقط، فالقرش جزء من مائة جنيه',
+  NEGATIVE: 'لا يمكن تفقيط مبلغ سالب',
+  TOO_LARGE: 'المبلغ أكبر من الحد الأقصى: 999,999,999,999,999',
+};
+
+function fail(Base, code) {
+  const error = new Base(MESSAGES[code]);
+  error.name = 'TafqeetError';
+  error.code = code;
+  error.tafqeet = true;
+  return error;
+}
+
+const invalid = (code) => fail(TypeError, code);
+const outOfRange = (code) => fail(RangeError, code);
+
+// --- input ------------------------------------------------------------------
+
+const DIGITS = {
+  '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4', '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9',
+  '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4', '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9',
+  '０': '0', '１': '1', '２': '2', '３': '3', '４': '4', '５': '5', '６': '6', '７': '7', '８': '8', '９': '9',
+};
+const THOUSANDS = /[,٬]/;
+const THOUSANDS_ALL = /[,٬]/g;
+const DECIMAL = /[.٫]/;
+const SPACES = /[\s\u00a0\u2009\u202f]/g;
+
+/**
+ * Normalise what a person typed into "digits" or "digits.ff".
+ * Accepts Arabic-Indic (٠-٩), Persian (۰-۹) and full-width (０-９) digits,
+ * thousands separators (٬ or ,) and the Arabic decimal mark (٫).
+ * Refuses anything it cannot read exactly: a comma group that is not three
+ * digits is an error, never a silent guess.
+ */
+function normalizeAmount(input) {
+  if (typeof input === 'number') {
+    if (!Number.isFinite(input)) throw invalid('INVALID');
+    if (input < 0) throw outOfRange('NEGATIVE');
+    return input.toFixed(2);
+  }
+  if (typeof input !== 'string') throw invalid('INVALID');
+
+  const raw = input.replace(SPACES, '');
+  if (!raw) throw invalid('EMPTY');
+  if (/^[-−]/.test(raw)) throw outOfRange('NEGATIVE');
+
+  const text = raw.replace(/[٠-٩۰-۹０-９]/g, (d) => DIGITS[d]);
+  const parts = text.split(DECIMAL);
+  if (parts.length > 2) throw invalid('INVALID');
+
+  let whole = parts[0];
+  const fraction = parts.length === 2 ? parts[1] : '';
+  if (THOUSANDS.test(whole)) {
+    if (!/^\d{1,3}(?:[,٬]\d{3})+$/.test(whole)) throw invalid('INVALID');
+    whole = whole.replace(THOUSANDS_ALL, '');
+  }
+  if (!/^\d+$/.test(whole)) throw invalid('INVALID');
+  if (fraction && !/^\d+$/.test(fraction)) throw invalid('INVALID');
+  if (fraction.length > 2) throw invalid('TOO_MANY_DECIMALS');
+  return fraction ? `${whole}.${fraction}` : whole;
+}
+
+// --- words ------------------------------------------------------------------
 
 /** Words for 1..999 (masculine, no scale). */
 function below1000(n) {
@@ -34,8 +126,6 @@ function below1000(n) {
   return parts.join(' و');
 }
 
-const ACCUSATIVE = ['', 'ألفاً', 'مليوناً', 'ملياراً', 'تريليوناً'];
-
 /** Words for a group of 1..999 attached to a scale (thousand, million, ...). */
 function scaled(group, scale) {
   const names = SCALES[scale];
@@ -49,9 +139,11 @@ function scaled(group, scale) {
 
 /** Convert a non-negative integer (number, bigint or digit string) to Arabic words. */
 function integerToWords(value) {
-  const n = BigInt(value);
-  if (n < 0n) throw new RangeError('negative numbers are not supported');
-  if (n > MAX) throw new RangeError('number is too large');
+  if (typeof value === 'number' && !Number.isInteger(value)) throw invalid('INVALID');
+  if (typeof value === 'string' && !/^\d+$/.test(value.trim())) throw invalid('INVALID');
+  const n = BigInt(typeof value === 'string' ? value.trim() : value);
+  if (n < 0n) throw outOfRange('NEGATIVE');
+  if (n > MAX) throw outOfRange('TOO_LARGE');
   if (n === 0n) return 'صفر';
   const groups = [];
   let rest = n;
@@ -84,6 +176,13 @@ const EGP = {
   adjective: ['مصري', 'مصريان', 'مصريات', 'مصرياً'],
 };
 
+const DUAL_SCALE = /(ألفان|مليونان|ملياران|تريليونان)$/;
+
+/** ألفان/مليونان loses its ن when a counted noun follows it: ألفا جنيه. */
+function withoutNun(words) {
+  return words.replace(DUAL_SCALE, (word) => `${word.slice(0, -2)}ا`);
+}
+
 function amountPart(count, names) {
   if (count === 1n) return `${names[0]} واحد`;
   if (count === 2n) return names[1];
@@ -93,19 +192,20 @@ function amountPart(count, names) {
 function poundsPart(count) {
   if (count === 1n) return `${EGP.major[0]} واحد ${EGP.adjective[0]}`;
   if (count === 2n) return `${EGP.major[1]} ${EGP.adjective[1]}`;
-  return `${integerToWords(count)} ${unitName(count, EGP.major)} ${unitName(count, EGP.adjective)}`;
+  return `${withoutNun(integerToWords(count))} ${unitName(count, EGP.major)} ${unitName(count, EGP.adjective)}`;
 }
 
 /**
  * Write an Egyptian pound amount in Arabic, cheque style.
- * Accepts a number or a string such as "1250.75" (string avoids float rounding).
+ * Accepts a number or a string such as "1250.75" (a string avoids float
+ * rounding), Arabic-Indic digits and thousands separators.
  */
 function amountToWords(input) {
-  const text = typeof input === 'number' ? input.toFixed(2) : String(input).trim();
-  const normalized = text.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  const normalized = normalizeAmount(input);
   const m = /^(\d+)(?:\.(\d{1,2}))?$/.exec(normalized);
-  if (!m) throw new TypeError('invalid amount');
+  if (!m) throw invalid('INVALID');
   const pounds = BigInt(m[1]);
+  if (pounds > MAX) throw outOfRange('TOO_LARGE');
   const piasters = BigInt((m[2] || '0').padEnd(2, '0'));
   if (pounds === 0n && piasters === 0n) return 'فقط صفر جنيه لا غير';
 
@@ -115,4 +215,4 @@ function amountToWords(input) {
   return `فقط ${out.join(' و')} لا غير`;
 }
 
-module.exports = { integerToWords, amountToWords };
+module.exports = { integerToWords, amountToWords, normalizeAmount, TafqeetError, MESSAGES };
