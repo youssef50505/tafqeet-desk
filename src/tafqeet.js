@@ -134,7 +134,9 @@ function scaled(group, scale) {
   const last = group % 100;
   if (last >= 3 && last <= 10) return `${below1000(group)} ${names[2]}`;
   if (last >= 11) return `${below1000(group)} ${ACCUSATIVE[scale]}`;
-  return `${below1000(group)} ${names[0]}`; // 100, 200, 101, 102: genitive singular
+  // 100, 200, 101, 102: genitive singular. The group counts the scale word, so a
+  // group of exactly two hundred has to drop its ن here: مائتا ألف, not مائتان ألف.
+  return `${inConstructState(below1000(group))} ${names[0]}`;
 }
 
 /** Convert a non-negative integer (number, bigint or digit string) to Arabic words. */
@@ -176,23 +178,46 @@ const EGP = {
   adjective: ['مصري', 'مصريان', 'مصريات', 'مصرياً'],
 };
 
-const DUAL_SCALE = /(ألفان|مليونان|ملياران|تريليونان)$/;
+// A numeral that counts the noun after it changes shape: the dual loses its ن
+// (مائتان -> مائتا جنيه, ألفان -> ألفا جنيه) and the accusative scale word loses
+// its tanwin (أحد عشر ألفاً -> أحد عشر ألف جنيه).
+const DUAL_IN_CONSTRUCT = {
+  'مائتان': 'مائتا',
+  'ألفان': 'ألفا',
+  'مليونان': 'مليونا',
+  'ملياران': 'مليارا',
+  'تريليونان': 'تريليونا',
+};
 
-/** ألفان/مليونان loses its ن when a counted noun follows it: ألفا جنيه. */
-function withoutNun(words) {
-  return words.replace(DUAL_SCALE, (word) => `${word.slice(0, -2)}ا`);
+const ACCUSATIVE_IN_CONSTRUCT = {
+  'ألفاً': 'ألف',
+  'مليوناً': 'مليون',
+  'ملياراً': 'مليار',
+  'تريليوناً': 'تريليون',
+};
+
+/** Puts the last word of a numeral phrase into the construct state. */
+function inConstructState(words) {
+  const parts = words.split(' ');
+  const last = parts[parts.length - 1];
+  const conjunction = last.length > 1 && last.startsWith('و') ? 'و' : '';
+  const bare = conjunction ? last.slice(1) : last;
+  const mapped = DUAL_IN_CONSTRUCT[bare] ?? ACCUSATIVE_IN_CONSTRUCT[bare];
+  if (mapped === undefined) return words;
+  parts[parts.length - 1] = conjunction + mapped;
+  return parts.join(' ');
 }
 
 function amountPart(count, names) {
   if (count === 1n) return `${names[0]} واحد`;
   if (count === 2n) return names[1];
-  return `${integerToWords(count)} ${unitName(count, names)}`;
+  return `${inConstructState(integerToWords(count))} ${unitName(count, names)}`;
 }
 
 function poundsPart(count) {
   if (count === 1n) return `${EGP.major[0]} واحد ${EGP.adjective[0]}`;
   if (count === 2n) return `${EGP.major[1]} ${EGP.adjective[1]}`;
-  return `${withoutNun(integerToWords(count))} ${unitName(count, EGP.major)} ${unitName(count, EGP.adjective)}`;
+  return `${inConstructState(integerToWords(count))} ${unitName(count, EGP.major)} ${unitName(count, EGP.adjective)}`;
 }
 
 /**

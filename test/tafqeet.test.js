@@ -123,3 +123,29 @@ test('formatFigures groups digits without losing precision', () => {
   assert.equal(formatFigures('abc'), '');
   assert.equal(formatFigures(''), '');
 });
+
+test('the counted noun puts the last numeral in the construct state', () => {
+  // مائتان keeps its ن on its own, but drops it in front of the noun it counts.
+  assert.equal(integerToWords(200), 'مائتان');
+  assert.equal(amountToWords('200'), 'فقط مائتا جنيه مصري لا غير');
+  assert.equal(amountToWords('1200'), 'فقط ألف ومائتا جنيه مصري لا غير');
+  assert.equal(amountToWords('200.50'), 'فقط مائتا جنيه مصري وخمسون قرشاً لا غير');
+
+  // A scale word after a group of exactly two hundred drops its ن as well.
+  assert.equal(amountToWords('200000'), 'فقط مائتا ألف جنيه مصري لا غير');
+  assert.equal(amountToWords('1200000'), 'فقط مليون ومائتا ألف جنيه مصري لا غير');
+  assert.equal(amountToWords('200000000'), 'فقط مائتا مليون جنيه مصري لا غير');
+});
+
+test('an accusative scale word loses its tanwin before the counted noun', () => {
+  // أحد عشر ألفاً stands alone; in front of جنيه the ألف is in the construct state.
+  assert.equal(integerToWords(11000), 'أحد عشر ألفاً');
+  assert.equal(amountToWords('11000'), 'فقط أحد عشر ألف جنيه مصري لا غير');
+  assert.equal(amountToWords('21000'), 'فقط واحد وعشرون ألف جنيه مصري لا غير');
+  assert.equal(amountToWords('25000000'), 'فقط خمسة وعشرون مليون جنيه مصري لا غير');
+  assert.equal(amountToWords('99000000000'), 'فقط تسعة وتسعون مليار جنيه مصري لا غير');
+
+  // A scale word that is followed by another number keeps its tanwin.
+  assert.equal(amountToWords('21000500'),
+    'فقط واحد وعشرون مليوناً وخمسمائة جنيه مصري لا غير');
+});
